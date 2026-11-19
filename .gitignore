@@ -1,0 +1,13 @@
+# secrets
+.env
+*.key
+*.crt
+*.pem
+
+# lokale certificaten en Traefik-data
+**/certs/
+acme.json
+
+# editor / OS
+.vscode/
+.DS_Store
