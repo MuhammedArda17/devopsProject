@@ -18,6 +18,7 @@ services:
       - traefik.http.routers.tasks.rule=Host(`tasks.docker.localhost`)
       - traefik.http.routers.tasks.entrypoints=websecure
       - traefik.http.routers.tasks.tls=true
+      - traefik.http.routers.tasks.middlewares=authelia@docker
       - traefik.http.services.tasks.loadbalancer.server.port=3456
 
 networks:
