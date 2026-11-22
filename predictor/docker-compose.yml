@@ -1,0 +1,42 @@
+services:
+  app:
+    build: ./app
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: db
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - proxy
+      - internal
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.predictor.rule=Host(`predictor.docker.localhost`)
+      - traefik.http.routers.predictor.entrypoints=websecure
+      - traefik.http.routers.predictor.tls=true
+      - traefik.http.services.predictor.loadbalancer.server.port=3000
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+networks:
+  proxy:
+    external: true
+  internal:
+    internal: true
+
+volumes:
+  pgdata:
