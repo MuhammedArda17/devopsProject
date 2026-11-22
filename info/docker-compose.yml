@@ -11,6 +11,7 @@ services:
       - traefik.http.routers.info.rule=Host(`info.docker.localhost`)
       - traefik.http.routers.info.entrypoints=websecure
       - traefik.http.routers.info.tls=true
+      - traefik.http.routers.info.middlewares=authelia@docker
       - traefik.http.services.info.loadbalancer.server.port=80
 
 networks:

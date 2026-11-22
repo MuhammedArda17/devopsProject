@@ -1,0 +1,8 @@
+users:
+  jouwnaam:
+    disabled: false
+    displayname: "Jouw Naam"
+    password: "VERVANG_MET_ARGON2_HASH"
+    email: jou@example.com
+    groups:
+      - admins

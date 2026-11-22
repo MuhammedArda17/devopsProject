@@ -12,3 +12,4 @@ acme.json
 .vscode/
 .DS_Store
 node_modules/
+authelia/config/users.yml

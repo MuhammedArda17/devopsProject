@@ -1,0 +1,26 @@
+services:
+  authelia:
+    image: authelia/authelia:4.39.4
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./config:/config
+      - authelia-data:/data
+    networks:
+      - proxy
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.authelia.rule=Host(`auth.docker.localhost`)
+      - traefik.http.routers.authelia.entrypoints=websecure
+      - traefik.http.routers.authelia.tls=true
+      - traefik.http.services.authelia.loadbalancer.server.port=9091
+      - traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/api/authz/forward-auth
+      - traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true
+      - traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Email,Remote-Name
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  authelia-data:
