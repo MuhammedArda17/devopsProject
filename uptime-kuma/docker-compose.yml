@@ -11,6 +11,7 @@ services:
       - traefik.http.routers.status.rule=Host(`status.docker.localhost`)
       - traefik.http.routers.status.entrypoints=websecure
       - traefik.http.routers.status.tls=true
+      - traefik.http.routers.status.middlewares=authelia@docker
       - traefik.http.services.status.loadbalancer.server.port=3001
 
 networks:
