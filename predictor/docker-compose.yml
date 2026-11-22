@@ -16,6 +16,7 @@ services:
       - traefik.http.routers.predictor.rule=Host(`predictor.docker.localhost`)
       - traefik.http.routers.predictor.entrypoints=websecure
       - traefik.http.routers.predictor.tls=true
+      - traefik.http.routers.predictor.middlewares=authelia@docker
       - traefik.http.services.predictor.loadbalancer.server.port=3000
 
   db:
