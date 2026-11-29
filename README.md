@@ -52,3 +52,29 @@ het voorspellingsspel zit enkel op een intern netwerk en is niet publiek.
 - **Vaultwarden staat buiten Authelia.** De browserextensie en mobiele app praten
   rechtstreeks met de server en kunnen niet langs een loginpagina van Authelia.
   Vaultwarden gebruikt daarom zijn eigen login.
+
+## Backups
+
+Restic maakt een versleutelde snapshot van de database-dump, de volumes en de repo
+(inclusief `.env`-bestanden). Starten: `cd backup && docker compose run --rm backup`.
+
+Restore testen:
+
+    cd backup
+    MSYS_NO_PATHCONV=1 docker compose run --rm -v "$PWD/restore-test:/restore" \
+      --entrypoint restic backup restore latest --target /restore
+    MSYS_NO_PATHCONV=1 docker compose run --rm -v "$PWD/restore-test:/restore" \
+      --entrypoint pg_restore backup -l /restore/tmp/dumps/predictor.dump
+
+Het Restic-wachtwoord (`backup/.env`) staat in de wachtwoordmanager en niet in Git.
+
+### Database herstellen (getest)
+
+    docker run -d --name pg-restore-test -e POSTGRES_USER=predictor \
+      -e POSTGRES_DB=predictor -e POSTGRES_PASSWORD=test postgres:16-alpine
+    docker cp backup/restore-test/tmp/dumps/predictor.dump pg-restore-test:/tmp/predictor.dump
+    docker exec pg-restore-test pg_restore -U predictor -d predictor /tmp/predictor.dump
+    docker exec pg-restore-test psql -U predictor -d predictor -c "SELECT * FROM matches;"
+    docker rm -f pg-restore-test
+
+Voor een echte herstelactie gebruik je de gewone Postgres-container van `predictor/` in plaats van een tijdelijke.
