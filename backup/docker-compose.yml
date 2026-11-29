@@ -1,0 +1,40 @@
+services:
+  backup:
+    build: .
+    env_file:
+      - .env
+      - ../predictor/.env
+    environment:
+      RESTIC_REPOSITORY: /restic-repo
+    volumes:
+      - ./local-repo:/restic-repo
+      - ..:/repo:ro
+      - kuma-data:/data/kuma:ro
+      - vw-data:/data/vaultwarden:ro
+      - vikunja-db:/data/vikunja-db:ro
+      - vikunja-files:/data/vikunja-files:ro
+      - authelia-data:/data/authelia:ro
+    networks:
+      - predictor-internal
+
+networks:
+  predictor-internal:
+    name: predictor_internal
+    external: true
+
+volumes:
+  kuma-data:
+    name: uptime-kuma_kuma-data
+    external: true
+  vw-data:
+    name: vaultwarden_vw-data
+    external: true
+  vikunja-db:
+    name: vikunja_vikunja-db
+    external: true
+  vikunja-files:
+    name: vikunja_vikunja-files
+    external: true
+  authelia-data:
+    name: authelia_authelia-data
+    external: true

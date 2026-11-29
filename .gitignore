@@ -13,3 +13,5 @@ acme.json
 .DS_Store
 node_modules/
 authelia/config/users.yml
+backup/local-repo/
+backup/restore-test/
