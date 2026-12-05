@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voorspellingsspel</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+    h1 { margin-bottom: 0; }
+    .sub { color: #666; margin-top: .25rem; }
+    table { width: 100%; border-collapse: collapse; margin: .5rem 0 1.5rem; }
+    th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid #ddd; }
+    input[type=number] { width: 3.2rem; }
+    .match { padding: .6rem 0; border-bottom: 1px solid #ddd; }
+    .teams { font-weight: 600; }
+    .meta { color: #666; font-size: .9rem; }
+    .row { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .3rem; }
+    .error { color: #b00020; min-height: 1.2rem; }
+    fieldset { margin-top: 2rem; }
+  </style>
+</head>
+<body>
+  <h1>Voorspellingsspel</h1>
+  <p class="sub" id="who"></p>
+  <p class="error" id="error"></p>
+
+  <h2>Klassement</h2>
+  <table>
+    <thead><tr><th>#</th><th>Speler</th><th>Punten</th><th>Exact</th><th>Gespeeld</th></tr></thead>
+    <tbody id="board"></tbody>
+  </table>
+
+  <h2>Wedstrijden</h2>
+  <div id="matches"></div>
+
+  <fieldset id="admin" hidden>
+    <legend>Admin: wedstrijd toevoegen</legend>
+    <div class="row">
+      <input id="home" placeholder="Thuisploeg">
+      <input id="away" placeholder="Uitploeg">
+      <input id="kickoff" type="datetime-local">
+      <button id="add">Toevoegen</button>
+    </div>
+  </fieldset>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const h = (tag, props = {}, ...kids) => {
+  const e = Object.assign(document.createElement(tag), props);
+  kids.flat().forEach((k) => e.append(k));
+  return e;
+};
+
+async function api(path, method = 'GET', body) {
+  const r = await fetch(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+const show = (msg) => { $('#error').textContent = msg || ''; };
+const num = (el) => (el.value === '' ? NaN : Number(el.value));
+const run = (fn) => async () => { try { show(); await fn(); await load(); } catch (e) { show(e.message); } };
+
+function renderBoard(rows) {
+  const body = $('#board');
+  body.replaceChildren();
+  if (!rows.length) {
+    body.append(h('tr', {}, h('td', { colSpan: 5, textContent: 'Nog geen uitslagen.' })));
+    return;
+  }
+  rows.forEach((r, i) => body.append(h('tr', {},
+    h('td', { textContent: i + 1 }),
+    h('td', { textContent: r.username }),
+    h('td', { textContent: r.points }),
+    h('td', { textContent: r.exact }),
+    h('td', { textContent: r.played }),
+  )));
+}
+
+function renderMatch(m, me) {
+  const started = new Date(m.kickoff) <= new Date();
+  const finished = m.home_score !== null && m.away_score !== null;
+  const div = h('div', { className: 'match' });
+
+  div.append(h('div', { className: 'teams', textContent: `${m.home_team} - ${m.away_team}` }));
+  div.append(h('div', { className: 'meta',
+    textContent: new Date(m.kickoff).toLocaleString('nl-BE') +
+      (finished ? `  |  Uitslag: ${m.home_score}-${m.away_score}` : '') }));
+
+  // Eigen voorspelling
+  const ph = h('input', { type: 'number', min: 0, value: m.my_home ?? '', disabled: started });
+  const pa = h('input', { type: 'number', min: 0, value: m.my_away ?? '', disabled: started });
+  const row = h('div', { className: 'row' }, 'Mijn voorspelling:', ph, '-', pa);
+  if (!started) {
+    row.append(h('button', { textContent: 'Opslaan',
+      onclick: run(() => api(`/api/matches/${m.id}/prediction`, 'PUT',
+        { home_score: num(ph), away_score: num(pa) })) }));
+  } else if (m.my_home === null) {
+    row.append(h('span', { className: 'meta', textContent: 'geen voorspelling' }));
+  }
+  div.append(row);
+
+  // Admin: uitslag invullen
+  if (me.admin) {
+    const rh = h('input', { type: 'number', min: 0, value: m.home_score ?? '' });
+    const ra = h('input', { type: 'number', min: 0, value: m.away_score ?? '' });
+    div.append(h('div', { className: 'row' }, 'Uitslag (admin):', rh, '-', ra,
+      h('button', { textContent: 'Opslaan',
+        onclick: run(() => api(`/api/matches/${m.id}/result`, 'PUT',
+          { home_score: num(rh), away_score: num(ra) })) })));
+  }
+  return div;
+}
+
+async function load() {
+  try {
+    const [me, matches, board] = await Promise.all([
+      api('/api/me'), api('/api/matches'), api('/api/leaderboard'),
+    ]);
+    $('#who').textContent = `Ingelogd als ${me.displayName}` + (me.admin ? ' (admin)' : '');
+    $('#admin').hidden = !me.admin;
+    renderBoard(board);
+    $('#matches').replaceChildren(...matches.map((m) => renderMatch(m, me)));
+  } catch (e) {
+    show(e.message);
+  }
+}
+
+$('#add').onclick = run(async () => {
+  const kickoff = $('#kickoff').value;
+  if (!kickoff) throw new Error('kies een aftrapmoment');
+  await api('/api/matches', 'POST', {
+    home_team: $('#home').value.trim(),
+    away_team: $('#away').value.trim(),
+    kickoff: new Date(kickoff).toISOString(),
+  });
+  $('#home').value = $('#away').value = $('#kickoff').value = '';
+});
+
+load();
+</script>
+</body>
+</html>
