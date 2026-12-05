@@ -1,6 +1,7 @@
 services:
   app:
     build: ./app
+    image: ghcr.io/muhammedarda17/predictor:${PREDICTOR_TAG:-latest}
     restart: unless-stopped
     env_file: .env
     environment:

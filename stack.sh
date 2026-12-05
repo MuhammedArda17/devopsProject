@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Gebruik: ./stack.sh up | down | ps | pull | config
+# Gebruik: ./stack.sh build | up | down | ps | pull | config
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
@@ -19,7 +19,8 @@ dc() {
 }
 
 case "$ACTION" in
-  up)     for s in "${SERVICES[@]}"; do dc "$s" up -d --build; done ;;
+  up)     for s in "${SERVICES[@]}"; do dc "$s" up -d; done ;;
+  build)  for s in "${SERVICES[@]}"; do dc "$s" build; done ;;
   pull)   for s in "${SERVICES[@]}"; do dc "$s" pull; done ;;
   ps)     for s in "${SERVICES[@]}"; do echo "== $s"; dc "$s" ps; done ;;
   config) for s in "${SERVICES[@]}"; do echo "== $s"; dc "$s" config | grep -E "Host\(|PUBLICURL|BASE_DOMAIN|DOMAIN:" || true; done ;;
