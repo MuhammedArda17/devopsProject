@@ -23,7 +23,7 @@ services:
       - proxy
     labels:
       - traefik.enable=true
-      - traefik.http.routers.dashboard.rule=Host(`dashboard.docker.localhost`)
+      - traefik.http.routers.dashboard.rule=Host(`dashboard.${BASE_DOMAIN:-docker.localhost}`)
       - traefik.http.routers.dashboard.entrypoints=websecure
       - traefik.http.routers.dashboard.tls=true
       - traefik.http.routers.dashboard.service=api@internal

@@ -15,7 +15,7 @@ services:
         condition: service_completed_successfully
     env_file: .env
     environment:
-      VIKUNJA_SERVICE_PUBLICURL: https://tasks.docker.localhost/
+      VIKUNJA_SERVICE_PUBLICURL: https://tasks.${BASE_DOMAIN:-docker.localhost}/
       VIKUNJA_DATABASE_TYPE: sqlite
       VIKUNJA_DATABASE_PATH: /db/vikunja.db
     volumes:
@@ -25,7 +25,7 @@ services:
       - proxy
     labels:
       - traefik.enable=true
-      - traefik.http.routers.tasks.rule=Host(`tasks.docker.localhost`)
+      - traefik.http.routers.tasks.rule=Host(`tasks.${BASE_DOMAIN:-docker.localhost}`)
       - traefik.http.routers.tasks.entrypoints=websecure
       - traefik.http.routers.tasks.tls=true
       - traefik.http.routers.tasks.middlewares=authelia@docker

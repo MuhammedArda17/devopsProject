@@ -13,14 +13,14 @@ authentication_backend:
 access_control:
   default_policy: deny
   rules:
-    - domain: '*.docker.localhost'
+    - domain: '*.{{ env "BASE_DOMAIN" }}'
       policy: one_factor
 
 session:
   cookies:
-    - domain: 'docker.localhost'
-      authelia_url: 'https://auth.docker.localhost'
-      default_redirection_url: 'https://info.docker.localhost'
+    - domain: '{{ env "BASE_DOMAIN" }}'
+      authelia_url: 'https://auth.{{ env "BASE_DOMAIN" }}'
+      default_redirection_url: 'https://info.{{ env "BASE_DOMAIN" }}'
 
 storage:
   local:

@@ -13,7 +13,7 @@ services:
       - internal
     labels:
       - traefik.enable=true
-      - traefik.http.routers.predictor.rule=Host(`predictor.docker.localhost`)
+      - traefik.http.routers.predictor.rule=Host(`predictor.${BASE_DOMAIN:-docker.localhost}`)
       - traefik.http.routers.predictor.entrypoints=websecure
       - traefik.http.routers.predictor.tls=true
       - traefik.http.routers.predictor.middlewares=authelia@docker
