@@ -3,7 +3,7 @@
 services:
   traefik:
     command: !override
-      - --log.level=INFO
+      - --log.level=DEBUG
       - --api.dashboard=true
       - --providers.docker=true
       - --providers.docker.exposedbydefault=false
