@@ -1,0 +1,33 @@
+# Extra instellingen voor de VPS (Let's Encrypt, dashboard achter Authelia).
+# Wordt door stack.sh bijgevoegd als PROD=true in de .env in de root staat.
+services:
+  traefik:
+    command: !override
+      - --api.dashboard=true
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=proxy
+      - --providers.file.directory=/dynamic
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=le
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.caserver=${ACME_CASERVER}
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+    volumes: !override
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./dynamic-prod:/dynamic:ro
+      - letsencrypt:/letsencrypt
+    labels: !override
+      - traefik.enable=true
+      - traefik.http.routers.dashboard.rule=Host(`dashboard.${BASE_DOMAIN}`)
+      - traefik.http.routers.dashboard.entrypoints=websecure
+      - traefik.http.routers.dashboard.tls=true
+      - traefik.http.routers.dashboard.service=api@internal
+      - traefik.http.routers.dashboard.middlewares=authelia@docker
+
+volumes:
+  letsencrypt:
