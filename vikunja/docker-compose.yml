@@ -18,6 +18,7 @@ services:
       VIKUNJA_SERVICE_PUBLICURL: https://tasks.${BASE_DOMAIN:-docker.localhost}/
       VIKUNJA_DATABASE_TYPE: sqlite
       VIKUNJA_DATABASE_PATH: /db/vikunja.db
+      VIKUNJA_SERVICE_ENABLEREGISTRATION: "${SIGNUPS_ALLOWED:-true}"
     volumes:
       - vikunja-files:/app/vikunja/files
       - vikunja-db:/db

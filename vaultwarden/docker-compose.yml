@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: https://vault.${BASE_DOMAIN:-docker.localhost}
-      SIGNUPS_ALLOWED: "true"
+      SIGNUPS_ALLOWED: "${SIGNUPS_ALLOWED:-true}"
     volumes:
       - vw-data:/data
     networks:
