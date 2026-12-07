@@ -14,6 +14,8 @@ services:
       - --entrypoints.web.http.redirections.entrypoint.scheme=https
       - --entrypoints.websecure.address=:443
       - --entrypoints.websecure.http.tls.certresolver=le
+      - --entrypoints.websecure.http.tls.domains[0].main=info.${BASE_DOMAIN}
+      - --entrypoints.websecure.http.tls.domains[0].sans=auth.${BASE_DOMAIN},tasks.${BASE_DOMAIN},vault.${BASE_DOMAIN},status.${BASE_DOMAIN},predictor.${BASE_DOMAIN},dashboard.${BASE_DOMAIN}
       - --certificatesresolvers.le.acme.email=${ACME_EMAIL}
       - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
       - --certificatesresolvers.le.acme.caserver=${ACME_CASERVER}
