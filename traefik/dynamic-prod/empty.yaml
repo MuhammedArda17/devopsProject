@@ -1,2 +1,0 @@
-# Bewust leeg: op de VPS komen de certificaten van Let's Encrypt, geen lokaal certificaat.
-http: {}

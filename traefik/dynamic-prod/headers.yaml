@@ -1,0 +1,10 @@
+# Op de VPS komen de certificaten van Let's Encrypt (geen lokaal certificaat).
+# Hier staat een middleware met beveiligingsheaders die diensten via een label kunnen gebruiken.
+http:
+  middlewares:
+    secure-headers:
+      headers:
+        stsSeconds: 31536000
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: strict-origin-when-cross-origin
