@@ -14,7 +14,7 @@ access_control:
   default_policy: deny
   rules:
     - domain: '*.{{ env "BASE_DOMAIN" }}'
-      policy: one_factor
+      policy: two_factor
 
 session:
   cookies:
@@ -29,3 +29,6 @@ storage:
 notifier:
   filesystem:
     filename: /data/notification.txt
+
+totp:
+  issuer: 'devopsgurkan.online'
