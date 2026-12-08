@@ -1,5 +1,6 @@
 services:
   backup:
+    &backup
     build: .
     env_file:
       - .env
@@ -17,9 +18,21 @@ services:
     networks:
       - predictor-internal
 
+  # Tweede kopie bij Backblaze B2 (buiten de server)
+  backup-offsite:
+    <<: *backup
+    environment:
+      RESTIC_REPOSITORY: ${OFFSITE_REPOSITORY}
+    networks:
+      - predictor-internal
+      - proxy
+
 networks:
   predictor-internal:
     name: predictor_internal
+    external: true
+  proxy:
+    name: proxy
     external: true
 
 volumes:
