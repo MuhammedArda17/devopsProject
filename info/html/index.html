@@ -1,12 +1,344 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mijn self-hosted setup</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mijn self-hosted setup</title>
+<style>
+  :root { --bg:#ffffff; --fg:#1a1a1a; --muted:#5c6370; --card:#f5f6f8; --line:#c9ced6; --accent:#1d4ed8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14161a; --fg:#e6e8eb; --muted:#9aa3af; --card:#1e2128; --line:#3a3f4a; --accent:#7aa2ff; }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg);
+         max-width: 900px; margin: 0 auto; padding: 1.5rem 1rem 4rem; line-height: 1.65; }
+  h1 { margin-bottom: .25rem; }
+  .sub { color: var(--muted); margin-top: 0; }
+  h2.part { margin-top: 3rem; border-bottom: 2px solid var(--line); padding-bottom: .3rem; }
+  h3 { margin: 1.4rem 0 .3rem; }
+  section > h3:first-child { margin-top: .9rem; }
+  h4 { margin: 1.1rem 0 .2rem; color: var(--muted); text-transform: uppercase;
+       font-size: .78rem; letter-spacing: .06em; }
+  a { color: var(--accent); }
+  code { background: var(--card); padding: .1rem .35rem; border-radius: 4px; font-size: .9em; }
+  pre { background: var(--card); padding: .8rem 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  ul, ol { padding-left: 1.4rem; }
+  li { margin: .25rem 0; }
+  section.service { background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+                    padding: .3rem 1.3rem 1rem; margin: 1.3rem 0; }
+  section.service code { background: var(--bg); }
+  section.service pre { background: var(--bg); }
+  table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  figure.diagram { margin: 1rem 0; padding: .5rem; border: 1px solid var(--line); border-radius: 8px; }
+  figure.diagram svg { width: 100%; height: auto; display: block; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .5rem 1.2rem; margin: 1.5rem 0; }
+  nav.toc ul { margin: .2rem 0; }
+  nav.toc > ul { list-style: none; padding-left: 0; columns: 2; column-gap: 2rem; }
+  nav.toc > ul > li { break-inside: avoid; margin-bottom: .6rem; }
+  @media (max-width: 640px) { nav.toc > ul { columns: 1; } }
+</style>
 </head>
 <body>
-  <h1>Mijn self-hosted setup</h1>
-  <p>Hier komt de uitleg en het schema van de diensten.</p>
+<h1>Mijn self-hosted setup</h1>
+<p class="sub">DevOps-project, AP Hogeschool. Alle configuratie en code staat in Git; de omgeving draait als Docker Compose-stack achter een reverse proxy met single sign-on.</p>
+<nav class="toc" aria-label="Inhoud"><ul><li><a href="#diensten"><strong>Diensten</strong></a><ul><li><a href="#traefik">Traefik</a></li><li><a href="#authelia">Authelia</a></li><li><a href="#infopagina">Infopagina</a></li><li><a href="#vaultwarden">Vaultwarden</a></li><li><a href="#vikunja">Vikunja</a></li><li><a href="#uptime-kuma">Uptime Kuma</a></li><li><a href="#voorspellingsspel">Voorspellingsspel</a></li></ul></li><li><a href="#deployment"><strong>Deployment</strong></a><ul><li><a href="#overzicht">Overzicht</a></li><li><a href="#opbouw-van-de-repository">Opbouw van de repository</a></li><li><a href="#zelf-uitrollen">Zelf uitrollen</a></li><li><a href="#ci-cd">CI/CD</a></li><li><a href="#backups">Backups</a></li><li><a href="#bereikbaarheid-en-beveiliging">Bereikbaarheid en beveiliging</a></li></ul></li></ul></nav>
+<h2 class="part" id="diensten">Diensten</h2>
+<section class="service">
+<h3 id="traefik">Traefik</h3>
+<h4 id="traefik-algemeen-doel">algemeen doel</h4>
+<p>Traefik is een reverse proxy. Al het verkeer van het internet komt binnen op poort 80 en 443. Traefik kiest op basis van de hostnaam (bijvoorbeeld <code>tasks.devopsgurkan.online</code>) naar welke container het verkeer gaat en regelt de HTTPS-certificaten. Zijn routes leest hij uit labels op de Docker-containers.</p>
+<h4 id="traefik-motivatie">motivatie</h4>
+<p>Traefik kreeg ik aangereikt in de les over reverse proxies, en het past goed bij Docker: elke dienst beschrijft zijn eigen route met labels in zijn eigen <code>docker-compose.yml</code>. Er is dus geen centraal proxybestand dat ik bij elke nieuwe dienst moet aanpassen; een nieuwe dienst toevoegen is één blok labels. Caddy of Nginx Proxy Manager zijn ook goede keuzes, maar ik wilde de aanpak uit de les verder uitwerken, inclusief de middleware waarmee Authelia elk verzoek controleert.</p>
+<h4 id="traefik-technische-opmerkingen">technische opmerkingen</h4>
+<ul>
+<li>Enkel Traefik publiceert poorten (80 en 443). Poort 80 stuurt altijd door naar HTTPS; dat is ingesteld op het entrypoint, zodat het voor elke dienst geldt.</li>
+<li><code>exposedbydefault=false</code>: een container is alleen bereikbaar als hij expliciet <code>traefik.enable=true</code> heeft. Er komt dus niets per ongeluk online.</li>
+<li>Traefik maakt het Docker-netwerk <code>proxy</code> aan. De andere stacks gebruiken het als extern netwerk, en Traefik kiest dat netwerk ook expliciet om naar de containers te praten.</li>
+<li>Het Docker-socket is read-only gemount (<code>:ro</code>). Dat beperkt de bestandsrechten, maar niet wat Traefik via de Docker-API kan doen. Een socket-proxy zou dat verder beperken; dat is een bekend verbeterpunt.</li>
+<li>In productie vraagt Traefik de certificaten zelf aan bij Let&#39;s Encrypt via een certificaatresolver en vernieuwt hij ze automatisch. De certificaatopslag staat buiten Git.</li>
+<li>Lokaal draait dezelfde stack met een zelfgemaakt wildcard-certificaat voor <code>*.docker.localhost</code>, geladen via de file provider. Het domein komt uit de variabele <code>BASE_DOMAIN</code> (standaard <code>docker.localhost</code>), zodat dezelfde bestanden lokaal en op de server werken.</li>
+<li>Het dashboard staat in productie achter Authelia. Lokaal is het beveiligd met basic auth; de hash daarvan staat in een <code>.env</code> en niet in Git.</li>
+<li>De image-versie is vastgepind.</li>
+</ul>
+</section>
+<section class="service">
+<h3 id="authelia">Authelia</h3>
+<h4 id="authelia-algemeen-doel">algemeen doel</h4>
+<p>Authelia is een loginportaal met single sign-on en tweestapsverificatie. Traefik vraagt bij elk verzoek via een forward-auth-middleware aan Authelia of de gebruiker is ingelogd. Zo niet, dan wordt de bezoeker naar de loginpagina gestuurd.</p>
+<h4 id="authelia-motivatie">motivatie</h4>
+<p>Alles in mijn setup staat op een publiek adres, dus ik wil dat niemand erbij kan zonder login. Ik wil ook niet bij elke dienst een apart account en wachtwoord. Met Authelia log ik één keer in, met mijn wachtwoord en een code uit een authenticator-app, en werken daarna alle diensten. Authelia is lichter dan Authentik of Keycloak en zijn configuratie is één YAML-bestand, wat goed in Git past.</p>
+<h4 id="authelia-technische-opmerkingen">technische opmerkingen</h4>
+<ul>
+<li>De middleware <code>authelia@docker</code> wordt als label op elke beveiligde dienst gezet. Authelia zelf draait op <code>auth.&lt;domein&gt;</code>.</li>
+<li>De sessiecookie geldt voor het hele basisdomein. Daardoor volstaat één login voor alle diensten (SSO).</li>
+<li>De toegangsregels staan standaard op <code>deny</code>. Enkel een expliciete regel voor <code>*.&lt;domein&gt;</code> laat verkeer toe, met het beleid <code>two_factor</code> (wachtwoord plus TOTP).</li>
+<li>De configuratie bevat geen domeinnaam: Authelia leest <code>BASE_DOMAIN</code> uit zijn omgeving via zijn template-functie (<code>X_AUTHELIA_CONFIG_FILTERS=template</code>). Zo is dezelfde config geschikt voor lokaal en productie.</li>
+<li>Geheimen (JWT-secret, sessiesleutel, encryptiesleutel voor de opslag) staan in een <code>.env</code>. Het gebruikersbestand met de argon2id-wachtwoordhash staat niet in Git; de repo bevat enkel een voorbeeldbestand.</li>
+<li>Ik heb geen mailserver. Authelia schrijft zijn berichten daarom naar een bestand op de server (<code>/data/notification.txt</code>). De eenmalige code om een authenticator-app te koppelen haal ik daar op. Een wachtwoord herstellen per mail kan dus niet; dat is een bewuste afweging voor een systeem met één gebruiker.</li>
+<li>Authelia geeft geen reservecodes. Raak ik mijn telefoon kwijt, dan reset ik de 2FA handmatig op de server.</li>
+<li>Authelia stuurt de gebruikersnaam en groepen door als headers (<code>Remote-User</code>, <code>Remote-Groups</code>). Het voorspellingsspel gebruikt die als login.</li>
+<li>De sessies en de TOTP-registratie staan in een SQLite-bestand in een volume (<code>authelia-data</code>), dat in de backup zit.</li>
+<li>De configuratie komt via <code>git pull</code> op de server. De map <code>authelia/config</code> was eigendom van root geworden, omdat de container er als root in schrijft, waardoor een pull mislukte met <code>Permission denied</code>. Na een <code>chown</code> naar de gebruiker <code>deploy</code> werkte het weer. Een <code>sudo git pull</code> is geen oplossing: dan worden ook bestanden in <code>.git</code> eigendom van root.</li>
+<li>Vaultwarden staat bewust buiten Authelia (zie daar).</li>
+<li>De image-versie is vastgepind.</li>
+</ul>
+</section>
+<section class="service">
+<h3 id="infopagina">Infopagina</h3>
+<h4 id="infopagina-algemeen-doel">algemeen doel</h4>
+<p>Deze pagina. Een statische pagina die de setup uitlegt, geserveerd door nginx.</p>
+<h4 id="infopagina-motivatie">motivatie</h4>
+<p>De documentatie is een onderdeel van de opdracht, en voor een statische pagina volstaat nginx: er is geen applicatie of database nodig. Ik schrijf de tekst in Markdown, zodat ze leesbaar blijft in Git, en zet ze om naar HTML.</p>
+<h4 id="infopagina-technische-opmerkingen">technische opmerkingen</h4>
+<ul>
+<li>De bron is <code>info/documentatie.md</code>. Het script <code>info/build.js</code> rendert die met de bibliotheek <code>marked</code> naar <code>info/html/index.html</code>. Het diagram staat in <code>info/diagram.svg</code> en wordt daarbij ingevoegd.</li>
+<li>Het gegenereerde HTML-bestand staat ook in Git. De server hoeft dus niets te bouwen: na een <code>git pull</code> serveert nginx meteen de nieuwe versie.</li>
+<li>De map <code>info/html</code> is read-only in de container gemount. Een wijziging aan de pagina vraagt dus geen nieuwe image.</li>
+<li>De standaardconfiguratie van nginx volstaat voor statische bestanden. De image-versie is vastgepind.</li>
+<li>De pagina staat achter Authelia, net als de andere diensten.</li>
+</ul>
+</section>
+<section class="service">
+<h3 id="vaultwarden">Vaultwarden</h3>
+<h4 id="vaultwarden-algemeen-doel">algemeen doel</h4>
+<p>Vaultwarden is een lichte, zelf te hosten server die compatibel is met Bitwarden. Je gebruikt de gewone Bitwarden-apps en browserextensies om wachtwoorden op te slaan en automatisch in te vullen.</p>
+<h4 id="vaultwarden-motivatie">motivatie</h4>
+<p>Ik ben vergeetachtig. Met een wachtwoordmanager kan ik voor elke dienst een lang, uniek wachtwoord gebruiken zonder ze te moeten onthouden. Door Vaultwarden zelf te hosten blijft die kluis op mijn eigen server staan. Vaultwarden is veel lichter dan de officiële Bitwarden-server, en ik kan er de gewone Bitwarden-clients voor gebruiken.</p>
+<h4 id="vaultwarden-technische-opmerkingen">technische opmerkingen</h4>
+<ul>
+<li><strong>Bewust buiten Authelia.</strong> De browserextensie en de mobiele app praten rechtstreeks met de server en kunnen niet langs een loginpagina van Authelia. Vaultwarden gebruikt daarom zijn eigen login met een hoofdwachtwoord en zijn eigen tweestapsverificatie (TOTP).</li>
+<li>De kluis wordt aan de clientzijde versleuteld. De server bewaart enkel versleutelde gegevens, en de backup versleutelt die nog eens.</li>
+<li>De omgevingsvariabele <code>DOMAIN</code> staat op de publieke URL (<code>https://vault.&lt;domein&gt;</code>). Dat verwacht Vaultwarden voor links en clients, en de webkluis werkt enkel over HTTPS.</li>
+<li>Of nieuwe accounts zich mogen registreren is instelbaar via <code>SIGNUPS_ALLOWED</code>, zodat ik registratie kan sluiten zodra mijn account bestaat.</li>
+<li>Alle gegevens staan in één volume (<code>/data</code>, SQLite), dat in de backup zit.</li>
+<li>De image-versie is vastgepind.</li>
+</ul>
+</section>
+<section class="service">
+<h3 id="vikunja">Vikunja</h3>
+<h4 id="vikunja-algemeen-doel">algemeen doel</h4>
+<p>Vikunja is een takenbeheerder met projecten, lijsten, deadlines en een kanbanweergave.</p>
+<h4 id="vikunja-motivatie">motivatie</h4>
+<p>In mijn opleiding krijg ik veel opdrachten met deadlines, en ik wil die op één plek bijhouden. Vikunja is open source, lichter dan een volledig platform zoals Nextcloud en doet precies wat ik ervoor nodig heb.</p>
+<h4 id="vikunja-technische-opmerkingen">technische opmerkingen</h4>
+<ul>
+<li>Vikunja gebruikt SQLite in een volume. Dat vraagt geen aparte databasecontainer en past bij een dienst voor één gebruiker.</li>
+<li>De container draait niet als root. Een korte init-container (<code>busybox</code>) zet bij het opstarten de juiste rechten op de volumes (<code>chown 1000:1000</code>), zodat Vikunja als gebruiker 1000 kan schrijven. De hoofdcontainer start pas als die klaar is (<code>service_completed_successfully</code>).</li>
+<li>Het JWT-secret staat in een <code>.env</code>. De publieke URL wordt afgeleid van <code>BASE_DOMAIN</code>.</li>
+<li>Registratie is net als bij Vaultwarden instelbaar via een omgevingsvariabele, zodat ik ze kan sluiten zodra mijn account bestaat.</li>
+<li>De dienst zit achter Authelia. De volumes zitten in de backup.</li>
+<li>De image-versie is vastgepind.</li>
+</ul>
+</section>
+<section class="service">
+<h3 id="uptime-kuma">Uptime Kuma</h3>
+<h4 id="uptime-kuma-algemeen-doel">algemeen doel</h4>
+<p>Uptime Kuma controleert op regelmatige tijdstippen of diensten bereikbaar zijn en toont dat in een dashboard met geschiedenis.</p>
+<h4 id="uptime-kuma-motivatie">motivatie</h4>
+<p>Ik wil in één oogopslag zien of mijn diensten draaien, en het merken als er iets uitvalt, voordat een vriend het me vertelt. Kuma heeft een webinterface, vraagt bijna geen configuratie en is licht genoeg voor een kleine server.</p>
+<h4 id="uptime-kuma-technische-opmerkingen">technische opmerkingen</h4>
+<ul>
+<li>Kuma zit op het netwerk <code>proxy</code> en controleert de containers via hun interne naam, bijvoorbeeld <code>http://info:80</code>. Dat test of elke container draait en antwoordt, los van DNS en certificaten. Voor Traefik zelf gebruik ik een TCP-controle op poort 443.</li>
+<li>Een controle op een publiek adres test de volledige route: DNS, Traefik en het certificaat.</li>
+<li>De monitors staan in het datavolume van Kuma, niet in Git. Ze zijn dus niet reproduceerbaar uit de repository, maar ze zitten wel in de backup. Dat is een bekende beperking.</li>
+<li>Het dashboard zit achter Authelia. De image-versie is vastgepind.</li>
+</ul>
+</section>
+<section class="service">
+<h3 id="voorspellingsspel">Voorspellingsspel</h3>
+<h4 id="voorspellingsspel-algemeen-doel">algemeen doel</h4>
+<p>Een zelf geschreven webapp (Node.js met Express en PostgreSQL) waarin spelers de uitslag van Premier League-wedstrijden voorspellen. Een exacte uitslag levert 3 punten op, de juiste winnaar of een gelijkspel 1 punt, en er is een klassement. Een admin voegt wedstrijden toe en vult de uitslagen in.</p>
+<h4 id="voorspellingsspel-motivatie">motivatie</h4>
+<p>Ik ben een grote voetbalfan en kijk vaak naar de Premier League. Met vrienden voorspellen we al vaak voor de grap de uitslagen, en nu doen we dat in een app die ik zelf gebouwd heb. Het is ook mijn eigen applicatie met een database, zodat ik de hele keten kan bouwen en uitrollen.</p>
+<h4 id="voorspellingsspel-technische-opmerkingen">technische opmerkingen</h4>
+<ul>
+<li><strong>Netwerken:</strong> de app zit op <code>proxy</code> en <code>internal</code>, Postgres enkel op <code>internal</code>. Dat is een Docker-netwerk met <code>internal: true</code> en zonder gepubliceerde poorten. De database is dus geen publieke dienst.</li>
+<li><strong>Authenticatie:</strong> de app heeft geen eigen accounts. Ze vertrouwt de headers <code>Remote-User</code>, <code>Remote-Name</code> en <code>Remote-Groups</code> van Authelia. Wie in de groep <code>admins</code> zit, is admin. Nieuwe spelers voeg ik toe in het gebruikersbestand van Authelia.</li>
+<li><strong>Aandachtspunt:</strong> die headers zijn alleen betrouwbaar zolang de app enkel via Traefik en Authelia bereikbaar is. Een andere container op het netwerk <code>proxy</code> zou ze kunnen vervalsen.</li>
+<li><strong>Regels op de server:</strong> voorspellen na de aftrap wordt aan de serverkant geweigerd, niet alleen in de interface. Scores worden gevalideerd en alle queries zijn geparametriseerd. In de pagina komt alle tekst via <code>textContent</code> binnen, zodat namen geen code kunnen injecteren.</li>
+<li>De punten worden in SQL berekend. Het schema wordt bij het opstarten aangemaakt (<code>CREATE TABLE IF NOT EXISTS</code>).</li>
+<li>De Dockerfile gebruikt <code>node:22-alpine</code>, installeert enkel de productie-dependencies met <code>npm ci</code> en draait als gebruiker <code>node</code>.</li>
+<li>Postgres 16 heeft een healthcheck en de app start pas als de database klaar is. Het wachtwoord staat in een <code>.env</code>.</li>
+<li>GitHub Actions bouwt bij elke push naar <code>main</code> de image en zet hem in het GitHub Container Registry. De server haalt die op in plaats van zelf te bouwen.</li>
+<li>Een <code>pg_dump</code> van de database zit in de nachtelijke backup.</li>
+</ul>
+</section>
+<h2 class="part" id="deployment">Deployment</h2>
+<section class="plain">
+<h3 id="overzicht">Overzicht</h3>
+<p>Alles draait als Docker Compose-stack op één Hetzner Cloud-VPS in Helsinki, die ik zelf beheer (besturingssysteem, Docker, gebruikers en backups). Het domein <code>devopsgurkan.online</code> heb ik bij Namecheap gekocht. DNS-records laten de subdomeinen naar het IP-adres van de server wijzen. Van alle containers publiceert enkel Traefik poorten (80 en 443); elke andere dienst is alleen via Traefik te bereiken en de database zelfs enkel via een intern netwerk. Op de server log ik in met een SSH-sleutel, via een gewone gebruiker <code>deploy</code> in plaats van root.</p>
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 450" role="img" aria-labelledby="d-title d-desc">
+  <title id="d-title">Schema van de diensten, netwerken, backups en deployment</title>
+  <desc id="d-desc">Internet bereikt Traefik op poort 80 en 443. Traefik vraagt Authelia om toestemming en stuurt verkeer naar de infopagina, Uptime Kuma, Vikunja, het voorspellingsspel en Vaultwarden. Het voorspellingsspel praat met Postgres op een intern netwerk. Een Restic-backup bewaart een lokale en een externe kopie. GitHub Actions rolt uit via SSH.</desc>
+  <defs>
+    <marker id="d-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" class="d-head"/>
+    </marker>
+  </defs>
+  <style>
+    .d-box  { fill: var(--card, #f5f6f8); stroke: var(--line, #9aa3af); stroke-width: 1.5; }
+    .d-zone { fill: none; stroke: var(--muted, #5c6370); stroke-width: 1.2; stroke-dasharray: 6 4; }
+    .d-line { stroke: var(--muted, #5c6370); stroke-width: 1.5; fill: none; }
+    .d-dash { stroke: var(--muted, #5c6370); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .d-head { fill: var(--muted, #5c6370); }
+    .d-t    { fill: var(--fg, #1a1a1a); font: 600 13px system-ui, sans-serif; }
+    .d-s    { fill: var(--muted, #5c6370); font: 11px system-ui, sans-serif; }
+    .d-lock { fill: var(--accent, #1d4ed8); }
+  </style>
+
+  <!-- Serverzone -->
+  <rect class="d-zone" x="150" y="8" width="672" height="432" rx="10"/>
+  <text class="d-s" x="162" y="26">Hetzner VPS (Helsinki), Docker Compose</text>
+
+  <!-- Buiten de server -->
+  <rect class="d-box" x="14" y="200" width="108" height="44" rx="6"/>
+  <text class="d-t" x="68" y="219" text-anchor="middle">Internet</text>
+  <text class="d-s" x="68" y="235" text-anchor="middle">HTTPS</text>
+  <line class="d-line" x1="122" y1="222" x2="172" y2="222" marker-end="url(#d-arrow)"/>
+
+  <rect class="d-box" x="14" y="334" width="108" height="56" rx="6"/>
+  <text class="d-t" x="68" y="358" text-anchor="middle">GitHub</text>
+  <text class="d-s" x="68" y="375" text-anchor="middle">Actions + GHCR</text>
+  <line class="d-line" x1="122" y1="362" x2="164" y2="362" marker-end="url(#d-arrow)"/>
+  <text class="d-s" x="14" y="410">SSH: git pull</text>
+  <text class="d-s" x="14" y="424">+ stack.sh up</text>
+
+  <!-- Traefik en Authelia -->
+  <rect class="d-box" x="174" y="180" width="150" height="84" rx="6"/>
+  <text class="d-t" x="249" y="216" text-anchor="middle">Traefik</text>
+  <text class="d-s" x="249" y="234" text-anchor="middle">poort 80 en 443</text>
+  <text class="d-s" x="249" y="248" text-anchor="middle">Let's Encrypt</text>
+
+  <rect class="d-box" x="174" y="56" width="150" height="58" rx="6"/>
+  <text class="d-t" x="249" y="82" text-anchor="middle">Authelia</text>
+  <text class="d-s" x="249" y="99" text-anchor="middle">SSO + 2FA (TOTP)</text>
+  <line class="d-dash" x1="249" y1="180" x2="249" y2="116" marker-end="url(#d-arrow)"/>
+  <text class="d-s" x="257" y="152">forward-auth</text>
+
+  <!-- Diensten -->
+  <rect class="d-box" x="404" y="34" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="52" text-anchor="middle">Infopagina</text>
+  <text class="d-s" x="499" y="67" text-anchor="middle">nginx, deze documentatie</text>
+
+  <rect class="d-box" x="404" y="88" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="106" text-anchor="middle">Uptime Kuma</text>
+  <text class="d-s" x="499" y="121" text-anchor="middle">statuspagina</text>
+
+  <rect class="d-box" x="404" y="142" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="160" text-anchor="middle">Vikunja</text>
+  <text class="d-s" x="499" y="175" text-anchor="middle">taken en deadlines</text>
+
+  <rect class="d-box" x="404" y="196" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="214" text-anchor="middle">Voorspellingsspel</text>
+  <text class="d-s" x="499" y="229" text-anchor="middle">eigen app (Node.js)</text>
+
+  <rect class="d-box" x="404" y="250" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="268" text-anchor="middle">Vaultwarden</text>
+  <text class="d-s" x="499" y="283" text-anchor="middle">eigen login, buiten Authelia</text>
+
+  <line class="d-line" x1="324" y1="222" x2="404" y2="55"  marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="109" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="163" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="217" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="271" marker-end="url(#d-arrow)"/>
+
+  <!-- Intern netwerk met database -->
+  <rect class="d-zone" x="640" y="174" width="170" height="92" rx="8"/>
+  <text class="d-s" x="725" y="191" text-anchor="middle">intern netwerk (geen poorten)</text>
+  <rect class="d-box" x="660" y="203" width="130" height="44" rx="6"/>
+  <text class="d-t" x="725" y="229" text-anchor="middle">PostgreSQL</text>
+  <line class="d-line" x1="594" y1="217" x2="660" y2="225" marker-end="url(#d-arrow)"/>
+
+  <!-- Backups -->
+  <line class="d-dash" x1="499" y1="292" x2="499" y2="332" marker-end="url(#d-arrow)"/>
+  <text class="d-s" x="507" y="316">volumes, pg_dump, .env</text>
+
+  <rect class="d-box" x="404" y="334" width="190" height="58" rx="6"/>
+  <text class="d-t" x="499" y="359" text-anchor="middle">Restic-backup</text>
+  <text class="d-s" x="499" y="377" text-anchor="middle">versleuteld, elke nacht 03:00</text>
+
+  <rect class="d-box" x="640" y="318" width="170" height="40" rx="6"/>
+  <text class="d-t" x="725" y="335" text-anchor="middle">Lokale kopie</text>
+  <text class="d-s" x="725" y="350" text-anchor="middle">op de server</text>
+
+  <rect class="d-box" x="640" y="372" width="170" height="40" rx="6"/>
+  <text class="d-t" x="725" y="389" text-anchor="middle">Backblaze B2</text>
+  <text class="d-s" x="725" y="404" text-anchor="middle">externe kopie</text>
+
+  <line class="d-line" x1="594" y1="356" x2="640" y2="338" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="594" y1="370" x2="640" y2="392" marker-end="url(#d-arrow)"/>
+</svg></figure>
+</section>
+<section class="plain">
+<h3 id="opbouw-van-de-repository">Opbouw van de repository</h3>
+<p>Alles staat in één Git-repository, met een eigen map en <code>docker-compose.yml</code> per dienst:</p>
+<pre><code>traefik/       reverse proxy, certificaten en dashboard
+authelia/      SSO en configuratie
+info/          deze documentatie (bron, buildscript en gegenereerde HTML)
+uptime-kuma/   statuspagina
+vaultwarden/   wachtwoordmanager
+vikunja/       taken
+predictor/     voorspellingsspel (Node.js) en Postgres
+backup/        Restic-backup, lokaal en extern
+.github/       GitHub Actions-workflow
+stack.sh       alle diensten in de juiste volgorde starten of stoppen
+</code></pre>
+<p>Secrets staan in <code>.env</code>-bestanden die niet in Git komen. Per map staat een <code>.env.example</code> met de benodigde variabelen. Het domein staat in één variabele, <code>BASE_DOMAIN</code>, in een <code>.env</code> in de root. Image-versies zijn vastgepind, en geen enkele database publiceert een poort.</p>
+</section>
+<section class="plain">
+<h3 id="zelf-uitrollen">Zelf uitrollen</h3>
+<ol>
+<li><strong>Server:</strong> een Ubuntu-VPS met SSH-sleutel, een gebruiker <code>deploy</code> met toegang tot Docker, en Docker Engine met de compose-plugin.</li>
+<li><strong>DNS:</strong> bij de registrar de subdomeinen (<code>info</code>, <code>auth</code>, <code>status</code>, <code>tasks</code>, <code>vault</code>, <code>predictor</code>, <code>dashboard</code>) naar het IP-adres van de server laten wijzen.</li>
+<li><strong>Code:</strong> de repository op de server klonen.</li>
+<li><strong>Configuratie:</strong> in de root een <code>.env</code> met <code>BASE_DOMAIN=&lt;domein&gt;</code> maken. In <code>traefik/</code>, <code>authelia/</code>, <code>vikunja/</code>, <code>predictor/</code> en <code>backup/</code> een <code>.env</code> maken op basis van de <code>.env.example</code>. Geheimen genereer je met <code>openssl rand -hex 32</code>.</li>
+<li><strong>Gebruiker voor Authelia:</strong> een argon2id-hash maken met <code>docker run --rm authelia/authelia:4.39.4 authelia crypto hash generate argon2 --password &#39;...&#39;</code> en die in <code>authelia/config/users.yml</code> zetten (zie het voorbeeldbestand). De uitvoer begint met <code>Digest: </code>; dat deel laat je weg.</li>
+<li><strong>Starten:</strong> <code>./stack.sh up</code>. De volgorde is vast: eerst Traefik (maakt het netwerk <code>proxy</code>), dan Authelia (levert de middleware), daarna de overige diensten.</li>
+<li><strong>2FA koppelen:</strong> inloggen op een dienst, in Authelia een authenticator-app registreren en de bevestigingscode ophalen met <code>docker exec authelia-authelia-1 cat /data/notification.txt</code>.</li>
+<li><strong>Backups:</strong> de cronjob uit het hoofdstuk Backups installeren.</li>
+<li><strong>CI/CD:</strong> de secrets en variabele uit het hoofdstuk CI/CD in GitHub zetten.</li>
+</ol>
+</section>
+<section class="plain">
+<h3 id="ci-cd">CI/CD</h3>
+<p>Een GitHub Actions-workflow (<code>.github/workflows/deploy.yml</code>) start bij elke push naar <code>main</code>.</p>
+<ul>
+<li><strong>build:</strong> bouwt de image van het voorspellingsspel en zet hem in het GitHub Container Registry, getagd met <code>latest</code> en de commit-hash.</li>
+<li><strong>deploy:</strong> logt in op de server via SSH en voert <code>git pull --ff-only</code>, <code>./stack.sh pull</code> en <code>./stack.sh up</code> uit. Deze job draait enkel als de variabele <code>DEPLOY_ENABLED</code> op <code>true</code> staat.</li>
+</ul>
+<p>De pipeline gebruikt een eigen SSH-sleutel (aparte van mijn persoonlijke) die enkel voor deze deploy dient. In GitHub staan vier secrets: <code>VPS_HOST</code>, <code>VPS_USER</code>, <code>VPS_SSH_KEY</code> en <code>VPS_KNOWN_HOSTS</code>. De host key van de server zit vast in <code>VPS_KNOWN_HOSTS</code>, zodat de pipeline nooit blind een onbekende server vertrouwt. Een <code>concurrency</code>-regel zorgt dat er nooit twee deployments tegelijk lopen.</p>
+<p>Het sleutelpaar en de waarde voor <code>VPS_KNOWN_HOSTS</code> maak ik zo. Het sleutelpaar heeft geen wachtwoordzin, want GitHub Actions kan er geen intikken; daarom geldt de sleutel enkel voor deze ene gebruiker op deze ene server.</p>
+<pre><code>ssh-keygen -t ed25519 -C &quot;github-actions-deploy&quot; -f ~/.ssh/gha_deploy -N &quot;&quot;
+# inhoud van gha_deploy.pub toevoegen aan ~/.ssh/authorized_keys van de gebruiker deploy op de server
+# inhoud van gha_deploy (privésleutel) wordt het secret VPS_SSH_KEY
+ssh-keyscan -t ed25519 &lt;ip-van-de-server&gt;    # uitvoer wordt het secret VPS_KNOWN_HOSTS
+</code></pre>
+<p>Een push naar <code>main</code> is dus de enige handeling die nodig is om een wijziging live te zetten, of dat nu een configuratiebestand, deze documentatie of het voorspellingsspel is.</p>
+</section>
+<section class="plain">
+<h3 id="backups">Backups</h3>
+<p>Een Restic-container maakt elke nacht een versleutelde snapshot van drie dingen: een <code>pg_dump</code> van de database, de volumes van de diensten (Vaultwarden, Vikunja, Uptime Kuma en Authelia) en de repository-map met alle <code>.env</code>-bestanden. Die bevat de geheimen die niet in Git staan; zonder die kopie kan ik de server niet opnieuw opbouwen.</p>
+<ul>
+<li><strong>Twee kopieën:</strong> één lokaal op de server en één extern bij Backblaze B2, een andere aanbieder dan de server zelf. De sleutel voor Backblaze heeft alleen toegang tot die ene bucket.</li>
+<li><strong>Opbouw:</strong> beide kopieën zijn twee services in dezelfde <code>docker-compose.yml</code> met hetzelfde script; enkel de bestemming verschilt. De externe service zit ook op het netwerk <code>proxy</code>, omdat het interne databasenetwerk bewust geen internettoegang heeft.</li>
+<li><strong>Planning:</strong> een cronjob op de server draait elke nacht om 03:00 (UTC) beide backups en schrijft het resultaat naar <code>~/backup.log</code>.</li>
+<li><strong>Bewaartermijn:</strong> 7 dagelijkse, 4 wekelijkse en 6 maandelijkse snapshots. Na elke run controleert <code>restic check</code> de repository.</li>
+<li><strong>Wachtwoord:</strong> het Restic-wachtwoord staat in <code>backup/.env</code> op de server en is ook bewaard buiten de server. Zonder dat wachtwoord is geen enkele backup te lezen.</li>
+<li><strong>Restore getest:</strong> op 29 november 2026 herstelde ik een snapshot naar een lege map en laadde ik de <code>pg_dump</code> in een lege, tijdelijke Postgres-container. Daarin stonden dezelfde rijen als in de originele database.</li>
+<li><strong>Beperking:</strong> SQLite-bestanden (Vaultwarden, Vikunja, Kuma) worden gekopieerd terwijl de dienst draait. Dat gaat meestal goed, maar is niet gegarandeerd consistent.</li>
+</ul>
+<p>Een backup handmatig starten kan met <code>docker compose run --rm backup</code> (lokaal) of <code>docker compose run --rm backup-offsite</code> (extern), in de map <code>backup</code>.</p>
+<p>De externe kopie vraagt een Backblaze-bucket (privé) en een applicatiesleutel met alleen toegang tot die bucket. In <code>backup/.env</code> komen dan <code>OFFSITE_REPOSITORY=b2:&lt;bucketnaam&gt;:restic</code>, <code>B2_ACCOUNT_ID</code> en <code>B2_ACCOUNT_KEY</code>. De cronjob installeer ik met:</p>
+<pre><code>( crontab -l 2&gt;/dev/null | grep -v &quot;devopsProject/backup&quot;; echo &#39;0 3 * * * cd /home/deploy/devopsProject/backup &amp;&amp; docker compose run --rm -T backup &amp;&amp; docker compose run --rm -T backup-offsite &gt;&gt; /home/deploy/backup.log 2&gt;&amp;1&#39; ) | crontab -
+</code></pre>
+</section>
+<section class="plain">
+<h3 id="bereikbaarheid-en-beveiliging">Bereikbaarheid en beveiliging</h3>
+<p>De server is publiek bereikbaar via HTTPS op <code>devopsgurkan.online</code>, met Let&#39;s Encrypt-certificaten die Traefik automatisch aanvraagt en vernieuwt. Alles staat achter Authelia met wachtwoord en TOTP, behalve Vaultwarden, dat zijn eigen login en 2FA gebruikt. Enkel Traefik publiceert poorten, databases zitten op een intern netwerk, secrets staan buiten Git en de image-versies zijn vastgepind.</p>
+</section>
+
+<p class="sub">Alle broncode en configuratie staat in de Git-repository. Deze pagina wordt gegenereerd uit <code>info/documentatie.md</code>.</p>
 </body>
 </html>

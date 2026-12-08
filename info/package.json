@@ -1,0 +1,12 @@
+{
+  "name": "info-docs",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Zet documentatie.md om naar html/index.html",
+  "scripts": {
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "marked": "18.4.1"
+  }
+}

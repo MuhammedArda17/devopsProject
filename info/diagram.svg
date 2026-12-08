@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 450" role="img" aria-labelledby="d-title d-desc">
+  <title id="d-title">Schema van de diensten, netwerken, backups en deployment</title>
+  <desc id="d-desc">Internet bereikt Traefik op poort 80 en 443. Traefik vraagt Authelia om toestemming en stuurt verkeer naar de infopagina, Uptime Kuma, Vikunja, het voorspellingsspel en Vaultwarden. Het voorspellingsspel praat met Postgres op een intern netwerk. Een Restic-backup bewaart een lokale en een externe kopie. GitHub Actions rolt uit via SSH.</desc>
+  <defs>
+    <marker id="d-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" class="d-head"/>
+    </marker>
+  </defs>
+  <style>
+    .d-box  { fill: var(--card, #f5f6f8); stroke: var(--line, #9aa3af); stroke-width: 1.5; }
+    .d-zone { fill: none; stroke: var(--muted, #5c6370); stroke-width: 1.2; stroke-dasharray: 6 4; }
+    .d-line { stroke: var(--muted, #5c6370); stroke-width: 1.5; fill: none; }
+    .d-dash { stroke: var(--muted, #5c6370); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .d-head { fill: var(--muted, #5c6370); }
+    .d-t    { fill: var(--fg, #1a1a1a); font: 600 13px system-ui, sans-serif; }
+    .d-s    { fill: var(--muted, #5c6370); font: 11px system-ui, sans-serif; }
+    .d-lock { fill: var(--accent, #1d4ed8); }
+  </style>
+
+  <!-- Serverzone -->
+  <rect class="d-zone" x="150" y="8" width="672" height="432" rx="10"/>
+  <text class="d-s" x="162" y="26">Hetzner VPS (Helsinki), Docker Compose</text>
+
+  <!-- Buiten de server -->
+  <rect class="d-box" x="14" y="200" width="108" height="44" rx="6"/>
+  <text class="d-t" x="68" y="219" text-anchor="middle">Internet</text>
+  <text class="d-s" x="68" y="235" text-anchor="middle">HTTPS</text>
+  <line class="d-line" x1="122" y1="222" x2="172" y2="222" marker-end="url(#d-arrow)"/>
+
+  <rect class="d-box" x="14" y="334" width="108" height="56" rx="6"/>
+  <text class="d-t" x="68" y="358" text-anchor="middle">GitHub</text>
+  <text class="d-s" x="68" y="375" text-anchor="middle">Actions + GHCR</text>
+  <line class="d-line" x1="122" y1="362" x2="164" y2="362" marker-end="url(#d-arrow)"/>
+  <text class="d-s" x="14" y="410">SSH: git pull</text>
+  <text class="d-s" x="14" y="424">+ stack.sh up</text>
+
+  <!-- Traefik en Authelia -->
+  <rect class="d-box" x="174" y="180" width="150" height="84" rx="6"/>
+  <text class="d-t" x="249" y="216" text-anchor="middle">Traefik</text>
+  <text class="d-s" x="249" y="234" text-anchor="middle">poort 80 en 443</text>
+  <text class="d-s" x="249" y="248" text-anchor="middle">Let's Encrypt</text>
+
+  <rect class="d-box" x="174" y="56" width="150" height="58" rx="6"/>
+  <text class="d-t" x="249" y="82" text-anchor="middle">Authelia</text>
+  <text class="d-s" x="249" y="99" text-anchor="middle">SSO + 2FA (TOTP)</text>
+  <line class="d-dash" x1="249" y1="180" x2="249" y2="116" marker-end="url(#d-arrow)"/>
+  <text class="d-s" x="257" y="152">forward-auth</text>
+
+  <!-- Diensten -->
+  <rect class="d-box" x="404" y="34" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="52" text-anchor="middle">Infopagina</text>
+  <text class="d-s" x="499" y="67" text-anchor="middle">nginx, deze documentatie</text>
+
+  <rect class="d-box" x="404" y="88" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="106" text-anchor="middle">Uptime Kuma</text>
+  <text class="d-s" x="499" y="121" text-anchor="middle">statuspagina</text>
+
+  <rect class="d-box" x="404" y="142" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="160" text-anchor="middle">Vikunja</text>
+  <text class="d-s" x="499" y="175" text-anchor="middle">taken en deadlines</text>
+
+  <rect class="d-box" x="404" y="196" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="214" text-anchor="middle">Voorspellingsspel</text>
+  <text class="d-s" x="499" y="229" text-anchor="middle">eigen app (Node.js)</text>
+
+  <rect class="d-box" x="404" y="250" width="190" height="42" rx="6"/>
+  <text class="d-t" x="499" y="268" text-anchor="middle">Vaultwarden</text>
+  <text class="d-s" x="499" y="283" text-anchor="middle">eigen login, buiten Authelia</text>
+
+  <line class="d-line" x1="324" y1="222" x2="404" y2="55"  marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="109" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="163" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="217" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="324" y1="222" x2="404" y2="271" marker-end="url(#d-arrow)"/>
+
+  <!-- Intern netwerk met database -->
+  <rect class="d-zone" x="640" y="174" width="170" height="92" rx="8"/>
+  <text class="d-s" x="725" y="191" text-anchor="middle">intern netwerk (geen poorten)</text>
+  <rect class="d-box" x="660" y="203" width="130" height="44" rx="6"/>
+  <text class="d-t" x="725" y="229" text-anchor="middle">PostgreSQL</text>
+  <line class="d-line" x1="594" y1="217" x2="660" y2="225" marker-end="url(#d-arrow)"/>
+
+  <!-- Backups -->
+  <line class="d-dash" x1="499" y1="292" x2="499" y2="332" marker-end="url(#d-arrow)"/>
+  <text class="d-s" x="507" y="316">volumes, pg_dump, .env</text>
+
+  <rect class="d-box" x="404" y="334" width="190" height="58" rx="6"/>
+  <text class="d-t" x="499" y="359" text-anchor="middle">Restic-backup</text>
+  <text class="d-s" x="499" y="377" text-anchor="middle">versleuteld, elke nacht 03:00</text>
+
+  <rect class="d-box" x="640" y="318" width="170" height="40" rx="6"/>
+  <text class="d-t" x="725" y="335" text-anchor="middle">Lokale kopie</text>
+  <text class="d-s" x="725" y="350" text-anchor="middle">op de server</text>
+
+  <rect class="d-box" x="640" y="372" width="170" height="40" rx="6"/>
+  <text class="d-t" x="725" y="389" text-anchor="middle">Backblaze B2</text>
+  <text class="d-s" x="725" y="404" text-anchor="middle">externe kopie</text>
+
+  <line class="d-line" x1="594" y1="356" x2="640" y2="338" marker-end="url(#d-arrow)"/>
+  <line class="d-line" x1="594" y1="370" x2="640" y2="392" marker-end="url(#d-arrow)"/>
+</svg>
