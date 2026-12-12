@@ -5,15 +5,17 @@ SSO, een eigen applicatie en meerdere diensten, volledig als code.
 
 ## Diensten
 
-| Dienst | Adres (lokaal) | Doel | Authenticatie |
+Het domein komt uit `BASE_DOMAIN`: lokaal `docker.localhost`, in productie `devopsgurkan.online`.
+
+| Dienst | Subdomein | Doel | Authenticatie |
 |---|---|---|---|
-| Traefik | dashboard.docker.localhost | Reverse proxy en TLS | Basic auth |
-| Authelia | auth.docker.localhost | Login (SSO) voor alle diensten | n.v.t. |
-| Infopagina (nginx) | info.docker.localhost | Uitleg over de setup | Authelia |
-| Uptime Kuma | status.docker.localhost | Status van de diensten | Authelia |
-| Voorspellingsspel (eigen app) | predictor.docker.localhost | Premier League-spel met vrienden | Authelia |
-| Vikunja | tasks.docker.localhost | Taken en deadlines voor school | Authelia |
-| Vaultwarden | vault.docker.localhost | Wachtwoordmanager | Eigen login (zie hieronder) |
+| Traefik | dashboard | Reverse proxy en TLS | Authelia (lokaal: basic auth) |
+| Authelia | auth | Login (SSO, 2FA) voor alle diensten | n.v.t. |
+| Infopagina (nginx) | info | Uitleg over de setup | Authelia |
+| Uptime Kuma | status | Status van de diensten | Authelia |
+| Voorspellingsspel (eigen app) | predictor | Premier League-spel met vrienden | Authelia |
+| Vikunja | tasks | Taken en deadlines voor school | Authelia |
+| Vaultwarden | vault | Wachtwoordmanager | Eigen login en 2FA (zie hieronder) |
 
 ## Structuur
 
@@ -28,6 +30,8 @@ het voorspellingsspel zit enkel op een intern netwerk en is niet publiek.
     vaultwarden/    wachtwoordmanager
     vikunja/        taken
     predictor/      eigen app (Node.js) + Postgres
+    backup/         Restic-backups (lokaal en Backblaze B2)
+    .github/        CI/CD-pipeline (build en deploy)
     stack.sh        alles in de juiste volgorde starten of stoppen
 
 ## Opstarten (lokaal)
@@ -39,6 +43,30 @@ het voorspellingsspel zit enkel op een intern netwerk en is niet publiek.
 3. Gebruiker voor Authelia aanmaken in `authelia/config/users.yml`
    (zie `users.yml.example`, wachtwoord als argon2-hash).
 4. Alles starten: `./stack.sh up`
+
+## Productie
+
+De stack draait op één Hetzner-VPS (Ubuntu, gebruiker `deploy`) onder `devopsgurkan.online`.
+Traefik vraagt de certificaten zelf aan bij Let's Encrypt. Enkel poort 80 en 443 zijn open.
+
+1. DNS: de subdomeinen uit de tabel wijzen naar het IP van de server.
+2. Repo klonen op de server en in de root een `.env` met `BASE_DOMAIN=devopsgurkan.online` maken.
+3. Per dienst een `.env` maken op basis van `.env.example` (geheimen met `openssl rand -hex 32`).
+4. `./stack.sh up` start alles in de juiste volgorde.
+5. Authelia-2FA koppelen: de bevestigingscode staat in `/data/notification.txt` van de Authelia-container.
+
+De volledige uitleg staat op de infopagina (`info/documentatie.md`, gerenderd naar `info/html/index.html`
+via `cd info && npm run build`).
+
+## CI/CD
+
+`.github/workflows/deploy.yml` start bij een push naar `main`:
+
+- **build:** bouwt de image van het voorspellingsspel en zet hem in GHCR.
+- **deploy:** logt via SSH in op de server en voert `git pull --ff-only`, `./stack.sh pull` en `./stack.sh up` uit.
+  Draait enkel als de GitHub-variabele `DEPLOY_ENABLED` op `true` staat.
+
+Secrets in GitHub: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`, `VPS_KNOWN_HOSTS` (aparte deploy-sleutel, niet mijn persoonlijke).
 
 ## Hygiëne
 
@@ -56,7 +84,11 @@ het voorspellingsspel zit enkel op een intern netwerk en is niet publiek.
 ## Backups
 
 Restic maakt een versleutelde snapshot van de database-dump, de volumes en de repo
-(inclusief `.env`-bestanden). Starten: `cd backup && docker compose run --rm backup`.
+(inclusief `.env`-bestanden), op twee plaatsen: lokaal op de server (`backup`) en bij Backblaze B2 (`backup-offsite`).
+Een cronjob draait beide elke nacht om 03:00 UTC en logt naar `~/backup.log`. Bewaartermijn: 7 dagelijks, 4 wekelijks, 6 maandelijks.
+
+Handmatig starten: `cd backup && docker compose run --rm -T backup && docker compose run --rm -T backup-offsite`.
+Snapshots bekijken: `docker compose run --rm -T --entrypoint restic backup snapshots` (of `backup-offsite`).
 
 Restore testen:
 
