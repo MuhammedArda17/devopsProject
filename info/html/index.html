@@ -331,7 +331,7 @@ ssh-keyscan -t ed25519 &lt;ip-van-de-server&gt;    # uitvoer wordt het secret VP
 </ul>
 <p>Een backup handmatig starten kan met <code>docker compose run --rm backup</code> (lokaal) of <code>docker compose run --rm backup-offsite</code> (extern), in de map <code>backup</code>.</p>
 <p>De externe kopie vraagt een Backblaze-bucket (privé) en een applicatiesleutel met alleen toegang tot die bucket. In <code>backup/.env</code> komen dan <code>OFFSITE_REPOSITORY=b2:&lt;bucketnaam&gt;:restic</code>, <code>B2_ACCOUNT_ID</code> en <code>B2_ACCOUNT_KEY</code>. De cronjob installeer ik met:</p>
-<pre><code>( crontab -l 2&gt;/dev/null | grep -v &quot;devopsProject/backup&quot;; echo &#39;0 3 * * * cd /home/deploy/devopsProject/backup &amp;&amp; docker compose run --rm -T backup &amp;&amp; docker compose run --rm -T backup-offsite &gt;&gt; /home/deploy/backup.log 2&gt;&amp;1&#39; ) | crontab -
+<pre><code>( crontab -l 2&gt;/dev/null | grep -v &quot;devopsProject/backup&quot;; echo &#39;0 3 * * * cd /home/deploy/devopsProject/backup &amp;&amp; { echo &quot;== $(date -u)&quot;; docker compose run --rm -T backup &amp;&amp; docker compose run --rm -T backup-offsite; } &gt;&gt; /home/deploy/backup.log 2&gt;&amp;1&#39; ) | crontab -
 </code></pre>
 </section>
 <section class="plain">

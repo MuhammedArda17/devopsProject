@@ -10,7 +10,7 @@ PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h db -U "$POSTGRES_USER" -d "$POSTGRES_
   -Fc -f /tmp/dumps/predictor.dump
 
 # Snapshot: dump, volumes en de repo (met .env-bestanden en certificaten)
-restic backup /tmp/dumps /data /repo \
+restic backup --host devops /tmp/dumps /data /repo \
   --exclude /repo/.git \
   --exclude /repo/backup/local-repo \
   --exclude /repo/backup/restore-test \
@@ -18,5 +18,5 @@ restic backup /tmp/dumps /data /repo \
   --tag nightly
 
 # Oude snapshots opruimen en de repository controleren
-restic forget --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
+restic forget --group-by tags,paths --keep-daily 7 --keep-weekly 4 --keep-monthly 6 --prune
 restic check

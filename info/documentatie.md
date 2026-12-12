@@ -217,7 +217,7 @@ Een backup handmatig starten kan met `docker compose run --rm backup` (lokaal) o
 De externe kopie vraagt een Backblaze-bucket (privé) en een applicatiesleutel met alleen toegang tot die bucket. In `backup/.env` komen dan `OFFSITE_REPOSITORY=b2:<bucketnaam>:restic`, `B2_ACCOUNT_ID` en `B2_ACCOUNT_KEY`. De cronjob installeer ik met:
 
 ```
-( crontab -l 2>/dev/null | grep -v "devopsProject/backup"; echo '0 3 * * * cd /home/deploy/devopsProject/backup && docker compose run --rm -T backup && docker compose run --rm -T backup-offsite >> /home/deploy/backup.log 2>&1' ) | crontab -
+( crontab -l 2>/dev/null | grep -v "devopsProject/backup"; echo '0 3 * * * cd /home/deploy/devopsProject/backup && { echo "== $(date -u)"; docker compose run --rm -T backup && docker compose run --rm -T backup-offsite; } >> /home/deploy/backup.log 2>&1' ) | crontab -
 ```
 
 ## Bereikbaarheid en beveiliging
