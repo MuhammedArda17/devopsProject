@@ -35,11 +35,11 @@ Alles in mijn setup staat op een publiek adres, dus ik wil dat niemand erbij kan
 
 - De middleware `authelia@docker` wordt als label op elke beveiligde dienst gezet. Authelia zelf draait op `auth.<domein>`.
 - De sessiecookie geldt voor het hele basisdomein. Daardoor volstaat één login voor alle diensten (SSO).
-- De toegangsregels staan standaard op `deny`. Enkel een expliciete regel voor `*.<domein>` laat verkeer toe, met het beleid `two_factor` (wachtwoord plus TOTP).
+- De toegangsregels staan standaard op `deny`. Enkel een expliciete regel voor `*.<domein>` laat verkeer toe, met het beleid `two_factor` (wachtwoord plus TOTP). Alleen de beoordelaar heeft een uitzondering (zie hieronder).
 - De configuratie bevat geen domeinnaam: Authelia leest `BASE_DOMAIN` uit zijn omgeving via zijn template-functie (`X_AUTHELIA_CONFIG_FILTERS=template`). Zo is dezelfde config geschikt voor lokaal en productie.
 - Geheimen (JWT-secret, sessiesleutel, encryptiesleutel voor de opslag) staan in een `.env`. Het gebruikersbestand met de argon2id-wachtwoordhash staat niet in Git; de repo bevat enkel een voorbeeldbestand.
 - Ik heb geen mailserver. Authelia schrijft zijn berichten daarom naar een bestand op de server (`/data/notification.txt`). De eenmalige code om een authenticator-app te koppelen haal ik daar op. Een wachtwoord herstellen per mail kan dus niet; dat is een bewuste afweging voor een systeem met één gebruiker.
-- Voor de beoordeling bestaat er een aparte gebruiker `docent`. Voor die gebruiker staat het beleid op `one_factor` (enkel wachtwoord), omdat een beoordelaar de code uit `notification.txt` niet kan ophalen. Een eerdere regel weigert die gebruiker op het Traefik-dashboard. Mijn eigen account blijft op `two_factor`.
+- Voor de beoordeling bestaat er een aparte gebruiker `docent`. Voor die gebruiker staat het beleid op `one_factor` (enkel wachtwoord), omdat een beoordelaar de code uit `notification.txt` niet kan ophalen. Een eerdere regel weigert die gebruiker op het Traefik-dashboard. Mijn eigen account blijft op `two_factor`. De gebruiker zit ook in de groep `admins`, zodat de beoordelaar in het voorspellingsspel wedstrijden kan toevoegen; die groep geeft geen extra toegang tot de andere diensten, want de toegangsregels zijn niet groepsgebonden.
 - Authelia geeft geen reservecodes. Raak ik mijn telefoon kwijt, dan reset ik de 2FA handmatig op de server.
 - Authelia stuurt de gebruikersnaam en groepen door als headers (`Remote-User`, `Remote-Groups`). Het voorspellingsspel gebruikt die als login.
 - De sessies en de TOTP-registratie staan in een SQLite-bestand in een volume (`authelia-data`), dat in de backup zit.
