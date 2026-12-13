@@ -13,6 +13,13 @@ authentication_backend:
 access_control:
   default_policy: deny
   rules:
+    # Beoordelaar: enkel wachtwoord, en geen toegang tot het Traefik-dashboard
+    - domain: 'dashboard.{{ env "BASE_DOMAIN" }}'
+      subject: 'user:docent'
+      policy: deny
+    - domain: '*.{{ env "BASE_DOMAIN" }}'
+      subject: 'user:docent'
+      policy: one_factor
     - domain: '*.{{ env "BASE_DOMAIN" }}'
       policy: two_factor
 
