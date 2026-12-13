@@ -132,7 +132,7 @@ const page = `<!DOCTYPE html>
 <p class="sub">${esc(SUBTITLE)}</p>
 <nav class="toc" aria-label="Inhoud"><ul>${nav}</ul></nav>
 ${body}
-<p class="sub">Alle broncode en configuratie staat in de Git-repository. Deze pagina wordt gegenereerd uit <code>info/documentatie.md</code>.</p>
+<p class="sub">Alle broncode en configuratie staat in de Git-repository.</p>
 </body>
 </html>
 `;
